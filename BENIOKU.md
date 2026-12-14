@@ -39,6 +39,17 @@ python bm6_bildirim.py --kuru
 ```
 Takibi Telegram'a göndermeden, mesajları ekrana yazarak çalıştırır.
 
+## Aileden birini ekleme
+
+1. Kişi Telegram'da **@YOLLARADUSMEVAKTI_BOT** botunu açar (ya da https://t.me/YOLLARADUSMEVAKTI_BOT bağlantısına dokunur) ve **Başlat / Start**'a basar.
+2. 24 saat içinde bu bilgisayarda:
+
+```powershell
+python bm6_bildirim.py --abone-ekle
+```
+
+Kişiye "✅ Merhaba …" mesajı gider; sonraki bildirimler ona da gelir. Alıcılar `telegram_ayar.json` içindeki `aboneler` listesinde durur; birini çıkarmak için oradan silmek yeterli.
+
 ## Görevi durdurma / açma
 
 ```powershell

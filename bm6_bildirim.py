@@ -13,6 +13,7 @@ Kurulum:
     python bm6_bildirim.py              -> takip başlar
     python bm6_bildirim.py --konumlar   -> hattaki otobüsleri ve kalan durak sayısını listeler
     python bm6_bildirim.py --kuru       -> Telegram'a göndermeden, mesajları ekrana yazarak takip eder
+    python bm6_bildirim.py --abone-ekle -> bota "Başlat" diyen aile üyelerini alıcılara ekler
 """
 import json, math, os, re, sys, time
 from datetime import datetime, timedelta
@@ -40,6 +41,10 @@ _AYAR = _yerel_ayar()
 # ================== AYARLAR ==================
 TELEGRAM_TOKEN = os.environ.get("TELEGRAM_TOKEN") or _AYAR.get("token", "")
 TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID") or str(_AYAR.get("chat_id", ""))
+# Bildirim gidecek herkes: ana sohbet + "--abone-ekle" ile eklenen aile üyeleri
+ALICILAR = list(dict.fromkeys(
+    [c.strip() for c in TELEGRAM_CHAT_ID.split(",") if c.strip()]
+    + [str(a["id"]) for a in _AYAR.get("aboneler", [])]))
 
 # Takip ne zamana kadar sürsün? BITIS_SAATI doluysa o saatte durur (İstanbul saati);
 # boşsa CALISMA_DAKIKA kadar çalışır (elle başlatmada kullanılır).
@@ -147,13 +152,41 @@ def telegram_gonder(mesaj):
     if KURU or not TELEGRAM_TOKEN:
         log("[TELEGRAM]", mesaj.replace("\n", " | "))
         return
-    try:
-        r = requests.post(f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/sendMessage",
-                          data={"chat_id": TELEGRAM_CHAT_ID, "text": mesaj}, timeout=10)
-        if not r.ok:
-            log("Telegram reddetti:", r.status_code, r.text[:200])
-    except Exception as e:
-        log("Telegram hatası:", e)
+    for chat_id in ALICILAR:
+        try:
+            r = requests.post(f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/sendMessage",
+                              data={"chat_id": chat_id, "text": mesaj}, timeout=10)
+            if not r.ok:
+                log("Telegram reddetti:", chat_id, r.status_code, r.text[:200])
+        except Exception as e:
+            log("Telegram hatası:", chat_id, e)
+
+
+def abone_ekle():
+    """Bota son 24 saatte mesaj yazan (Başlat'a basan) kişileri alıcı listesine ekler."""
+    ayar_yolu = os.path.join(KLASOR, "telegram_ayar.json")
+    ayar = _yerel_ayar()
+    if not ayar.get("token"):
+        raise SystemExit("telegram_ayar.json okunamadı; önce Telegram kurulumunu yapın.")
+    aboneler = ayar.setdefault("aboneler", [])
+    bilinen = set(ALICILAR)
+    r = requests.get(f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/getUpdates", timeout=15).json()
+    yeni = []
+    for u in r.get("result", []):
+        sohbet = (u.get("message") or {}).get("chat") or {}
+        if sohbet.get("type") != "private" or str(sohbet.get("id")) in bilinen:
+            continue
+        ad = f'{sohbet.get("first_name", "")} {sohbet.get("last_name", "")}'.strip()
+        aboneler.append({"id": sohbet["id"], "ad": ad})
+        bilinen.add(str(sohbet["id"]))
+        yeni.append((sohbet["id"], ad))
+    with open(ayar_yolu, "w", encoding="utf-8") as fp:
+        json.dump(ayar, fp, ensure_ascii=False, indent=1)
+    for chat_id, ad in yeni:
+        requests.post(f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/sendMessage", timeout=10,
+                      data={"chat_id": chat_id, "text": f"✅ Merhaba {ad}! BM6 Burgaz Sokak bildirimleri artık sana da gelecek."})
+    print("Eklenen:", ", ".join(a for _, a in yeni) if yeni else "yeni kişi yok (bota Başlat'a basıldı mı?)")
+    print("Tüm alıcılar:", ", ".join(a["ad"] for a in aboneler) or "-", "+ ana sohbet")
 
 
 class Hat:
@@ -271,5 +304,7 @@ def takip():
 if __name__ == "__main__":
     if "--konumlar" in sys.argv:
         konumlari_listele()
+    elif "--abone-ekle" in sys.argv:
+        abone_ekle()
     else:
         takip()
