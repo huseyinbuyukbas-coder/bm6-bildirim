@@ -19,13 +19,34 @@ from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 import requests
 
+KLASOR = os.path.dirname(os.path.abspath(__file__))
+
+# pythonw ile (pencere açmadan) çalışınca çıktıyı günlük dosyasına yaz
+if sys.stdout is None:
+    sys.stdout = sys.stderr = open(os.path.join(KLASOR, "bm6_gunluk.txt"), "a", encoding="utf-8")
+
+
+def _yerel_ayar():
+    """Telegram bilgileri: önce ortam değişkeni, yoksa telegram_ayar.json (git'e girmez)."""
+    try:
+        with open(os.path.join(KLASOR, "telegram_ayar.json"), encoding="utf-8") as fp:
+            return json.load(fp)
+    except (OSError, ValueError):
+        return {}
+
+
+_AYAR = _yerel_ayar()
+
 # ================== AYARLAR ==================
-TELEGRAM_TOKEN = os.environ.get("TELEGRAM_TOKEN", "")      # GitHub Secrets'tan gelir
-TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "")  # GitHub Secrets'tan gelir
+TELEGRAM_TOKEN = os.environ.get("TELEGRAM_TOKEN") or _AYAR.get("token", "")
+TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID") or str(_AYAR.get("chat_id", ""))
 
 # Takip ne zamana kadar sürsün? BITIS_SAATI doluysa o saatte durur (İstanbul saati);
 # boşsa CALISMA_DAKIKA kadar çalışır (elle başlatmada kullanılır).
 BITIS_SAATI = os.environ.get("BITIS_SAATI", "")            # örn. "10:00"
+for _a in sys.argv:                                         # ya da: --bitis=10:00
+    if _a.startswith("--bitis="):
+        BITIS_SAATI = _a.split("=", 1)[1]
 CALISMA_DAKIKA = int(os.environ.get("CALISMA_DAKIKA", "150") or "150")
 
 HAT_KODU = "BM6"
@@ -43,7 +64,7 @@ ESKI_KONUM_SN = 300         # bundan eski konum bilgisi dikkate alınmaz
 TZ = ZoneInfo("Europe/Istanbul")
 KONUM_URL = "https://api.ibb.gov.tr/iett/FiloDurum/SeferGerceklesme.asmx"
 DURAK_URL = "https://api.ibb.gov.tr/iett/ibb/ibb.asmx"
-DURAK_ONBELLEK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "durak_listesi.json")
+DURAK_ONBELLEK = os.path.join(KLASOR, "durak_listesi.json")
 KURU = "--kuru" in sys.argv
 
 
@@ -196,7 +217,9 @@ def bitis_zamani():
         b = simdi().replace(hour=sa, minute=dk, second=0, microsecond=0)
         if b > simdi():
             return b
-        log(f"Bitiş saati {BITIS_SAATI} geçmiş, {CALISMA_DAKIKA} dk çalışılacak.")
+        # Bilgisayar geç açıldıysa (örn. 10:30) boşuna bildirim gönderme
+        log(f"Bitiş saati {BITIS_SAATI} geçmiş, takip başlatılmadı.")
+        raise SystemExit(0)
     return simdi() + timedelta(minutes=CALISMA_DAKIKA)
 
 

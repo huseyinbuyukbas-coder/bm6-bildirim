@@ -6,7 +6,17 @@ yaklaşınca Telegram'a mesaj atar.
 - 6 durak kala: "🚌 BM6 geliyor! … ≈N dk"
 - 2 durak kala: "🏃 BM6 çok yakın!"
 - Karşı yöndeki (Beylikdüzü → Haramidere) otobüsler ve durağı geçmiş olanlar dikkate alınmaz.
-- Hafta içi 07:30'da GitHub Actions ile başlar, 10:00'da biter.
+
+## Nerede çalışıyor?
+
+**Bu bilgisayarda, Windows Görev Zamanlayıcı ile** (görev adı `BM6_Bildirim`):
+- Hafta içi 07:30'da pencere açmadan başlar, 10:00'da biter.
+- Bilgisayar uykudaysa uyandırır; kapalıysa açılınca başlar (10:00'dan sonra açılırsa hiç başlamaz).
+- Çıktılar `bm6_gunluk.txt` dosyasına yazılır.
+- Telegram bilgileri `telegram_ayar.json` dosyasında (git'e girmez).
+
+GitHub Actions'ta **çalışmaz**: İETT yurt dışı bağlantıları engelliyor (14.12.2026'da denendi,
+bağlantı zaman aşımı). GitHub'daki iş akışı bu yüzden kapalı; depo yalnızca kodun yedeği.
 
 ## Dosyalar
 
@@ -14,9 +24,10 @@ yaklaşınca Telegram'a mesaj atar.
 |---|---|
 | `bm6_bildirim.py` | Takip programı. Ayarlar dosyanın başında. |
 | `durak_listesi.json` | Hattın durak sırası. İETT durak servisi cevap vermezse buradan okunur; her çalışmada yenilenir. |
-| `.github/workflows/bm6.yml` | GitHub'ın her sabah çalıştırdığı iş. |
+| `telegram_ayar.json` | Bot token'ı ve chat ID (yalnızca bu bilgisayarda). |
+| `bm6_gunluk.txt` | Görev Zamanlayıcı ile yapılan çalışmaların kaydı. |
 
-## Bilgisayarda deneme
+## Elle kullanım
 
 ```powershell
 python bm6_bildirim.py --konumlar
@@ -28,18 +39,14 @@ python bm6_bildirim.py --kuru
 ```
 Takibi Telegram'a göndermeden, mesajları ekrana yazarak çalıştırır.
 
-## GitHub kurulumu
+## Görevi durdurma / açma
 
-1. GitHub'da yeni bir depo aç, bu klasördeki dosyaları (`.github` klasörü dahil) yükle.
-2. Depo → Settings → Secrets and variables → Actions → **New repository secret**:
-   - `TELEGRAM_TOKEN` — BotFather'ın verdiği bot anahtarı
-   - `TELEGRAM_CHAT_ID` — mesajın gideceği sohbet numarası
-3. Actions sekmesi → **BM6 Bildirim** → **Run workflow** (dakika: 10) ile bir kez dene.
-   "✅ takibi başladı" mesajı gelmeli. "⚠️ veri alınamıyor" gelirse İETT GitHub sunucularını engelliyor demektir.
+```powershell
+Disable-ScheduledTask BM6_Bildirim
+```
 
-## Dikkat
+```powershell
+Enable-ScheduledTask BM6_Bildirim
+```
 
-- **Dakika kotası:** Gizli (private) depoda GitHub ayda 2.000 dakika bedava verir; günde ~150 dk × 22 iş günü ≈ 3.300 dk eder, kota ay ortasında biter.
-  **Depoyu herkese açık (public) yapın**: açık depoda süre sınırı yok. Bot anahtarı Secrets'ta durduğu için açık depoda görünmez.
-- **60 gün kuralı:** Depoda 60 gün hiç değişiklik olmazsa GitHub zamanlı işleri durdurur ve e-posta atar. E-postadaki bağlantıyla ya da Actions sekmesinden tekrar açılır.
-- Ayarlar `bm6_bildirim.py` başında: `ILK_UYARI_DURAK`, `SON_UYARI_DURAK`, `DAKIKADA_METRE`.
+Ayarlar `bm6_bildirim.py` başında: `ILK_UYARI_DURAK`, `SON_UYARI_DURAK`, `DAKIKADA_METRE`.
