@@ -1,0 +1,252 @@
+"""
+BM6 otobüsü Burgaz Sokak durağına (Haramidere -> Beylikdüzü yönü) yaklaşınca
+Telegram bildirimi gönderir.
+
+Nasıl çalışır:
+    İETT her otobüs için yönünü ve "en yakın durak kodunu" veriyor. Hattın durak
+    sırası da İETT'den çekiliyor. Böylece "Burgaz Sokak'a kaç durak kaldı" doğrudan
+    hesaplanır; kuş uçuşu mesafe ya da yön tahmini gerekmez.
+
+Kurulum:
+    pip install requests
+Çalıştırma:
+    python bm6_bildirim.py              -> takip başlar
+    python bm6_bildirim.py --konumlar   -> hattaki otobüsleri ve kalan durak sayısını listeler
+    python bm6_bildirim.py --kuru       -> Telegram'a göndermeden, mesajları ekrana yazarak takip eder
+"""
+import json, math, os, re, sys, time
+from datetime import datetime, timedelta
+from zoneinfo import ZoneInfo
+import requests
+
+# ================== AYARLAR ==================
+TELEGRAM_TOKEN = os.environ.get("TELEGRAM_TOKEN", "")      # GitHub Secrets'tan gelir
+TELEGRAM_CHAT_ID = os.environ.get("TELEGRAM_CHAT_ID", "")  # GitHub Secrets'tan gelir
+
+# Takip ne zamana kadar sürsün? BITIS_SAATI doluysa o saatte durur (İstanbul saati);
+# boşsa CALISMA_DAKIKA kadar çalışır (elle başlatmada kullanılır).
+BITIS_SAATI = os.environ.get("BITIS_SAATI", "")            # örn. "10:00"
+CALISMA_DAKIKA = int(os.environ.get("CALISMA_DAKIKA", "150") or "150")
+
+HAT_KODU = "BM6"
+YON = "D"                    # D = Haramidere -> Beylikdüzü, G = Beylikdüzü -> Haramidere
+HEDEF_DURAK_KODU = "185301"  # BURGAZ SOKAK (D yönü, 29. durak)
+DURAK_ADI = "Burgaz Sokak"
+
+ILK_UYARI_DURAK = 6          # bu kadar durak kala ilk bildirim
+SON_UYARI_DURAK = 2          # bu kadar durak kala "çık artık" bildirimi
+DAKIKADA_METRE = 250         # süre tahmini için ortalama hız (~15 km/s, duraklar dahil)
+KONTROL_ARALIGI = 20         # saniye
+ESKI_KONUM_SN = 300         # bundan eski konum bilgisi dikkate alınmaz
+# =============================================
+
+TZ = ZoneInfo("Europe/Istanbul")
+KONUM_URL = "https://api.ibb.gov.tr/iett/FiloDurum/SeferGerceklesme.asmx"
+DURAK_URL = "https://api.ibb.gov.tr/iett/ibb/ibb.asmx"
+DURAK_ONBELLEK = os.path.join(os.path.dirname(os.path.abspath(__file__)), "durak_listesi.json")
+KURU = "--kuru" in sys.argv
+
+
+def simdi():
+    return datetime.now(TZ)
+
+
+def log(*a):
+    print(simdi().strftime("%H:%M:%S"), *a, flush=True)
+
+
+def soap(url, metot, govde_ic):
+    govde = f"""<?xml version="1.0" encoding="utf-8"?>
+<soap:Envelope xmlns:soap="http://schemas.xmlsoap.org/soap/envelope/">
+  <soap:Body>
+    <{metot} xmlns="http://tempuri.org/">{govde_ic}</{metot}>
+  </soap:Body>
+</soap:Envelope>"""
+    r = requests.post(url, data=govde.encode("utf-8"), timeout=20,
+                      headers={"Content-Type": "text/xml; charset=utf-8",
+                               "SOAPAction": f'"http://tempuri.org/{metot}"'})
+    r.raise_for_status()
+    return r.text
+
+
+def otobus_konumlari():
+    """Hattaki tüm araçların konumlarını döndürür."""
+    for param in ("HatKodu", "HatNo"):  # dokümanlarda iki isim de geçiyor
+        try:
+            metin = soap(KONUM_URL, "GetHatOtoKonum_json", f"<{param}>{HAT_KODU}</{param}>")
+            m = re.search(r"<GetHatOtoKonum_jsonResult>(.*?)</GetHatOtoKonum_jsonResult>", metin, re.S)
+            if m and m.group(1).strip():
+                veri = json.loads(m.group(1).strip())
+                if veri:
+                    return veri
+        except Exception as e:
+            log("Konum servisi hatası:", e)
+    return []
+
+
+def tr_baslik(s):
+    """'FATİH SULTAN MEHMET' -> 'Fatih Sultan Mehmet' (Türkçe İ/ı doğru)."""
+    kucuk = s.strip().replace("İ", "i").replace("I", "ı").lower()
+    return " ".join(k[:1].replace("i", "İ").replace("ı", "I").upper() + k[1:] for k in kucuk.split())
+
+
+def durak_listesi():
+    """Seçilen yöndeki durakları sırasıyla döndürür: [{kod, ad, enlem, boylam}, ...]"""
+    try:
+        metin = soap(DURAK_URL, "DurakDetay_GYY", f"<hat_kodu>{HAT_KODU}</hat_kodu>")
+        satirlar = []
+        for t in re.findall(r"<Table[^>]*>(.*?)</Table>", metin, re.S):
+            f = dict(re.findall(r"<(\w+)>(.*?)</\1>", t, re.S))
+            if f.get("YON") == YON:
+                satirlar.append((int(f["SIRANO"]), {
+                    "kod": f["DURAKKODU"].strip(), "ad": tr_baslik(f["DURAKADI"]),
+                    "enlem": float(f["YKOORDINATI"]), "boylam": float(f["XKOORDINATI"])}))
+        duraklar = [d for _, d in sorted(satirlar, key=lambda x: x[0])]
+        if duraklar:
+            with open(DURAK_ONBELLEK, "w", encoding="utf-8") as fp:
+                json.dump(duraklar, fp, ensure_ascii=False, indent=1)
+            return duraklar
+    except Exception as e:
+        log("Durak servisi hatası:", e)
+    # Servis cevap vermezse son kaydedilen liste kullanılır
+    with open(DURAK_ONBELLEK, encoding="utf-8") as fp:
+        log("Durak listesi önbellekten okundu.")
+        return json.load(fp)
+
+
+def mesafe(lat1, lon1, lat2, lon2):
+    R = 6371000
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp, dl = math.radians(lat2 - lat1), math.radians(lon2 - lon1)
+    a = math.sin(dp / 2) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2) ** 2
+    return 2 * R * math.asin(math.sqrt(a))
+
+
+def telegram_gonder(mesaj):
+    if KURU or not TELEGRAM_TOKEN:
+        log("[TELEGRAM]", mesaj.replace("\n", " | "))
+        return
+    try:
+        r = requests.post(f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/sendMessage",
+                          data={"chat_id": TELEGRAM_CHAT_ID, "text": mesaj}, timeout=10)
+        if not r.ok:
+            log("Telegram reddetti:", r.status_code, r.text[:200])
+    except Exception as e:
+        log("Telegram hatası:", e)
+
+
+class Hat:
+    def __init__(self):
+        self.duraklar = durak_listesi()
+        self.sira = {d["kod"]: i for i, d in enumerate(self.duraklar)}
+        if HEDEF_DURAK_KODU not in self.sira:
+            raise SystemExit(f"Hedef durak {HEDEF_DURAK_KODU} {HAT_KODU} {YON} yönünde bulunamadı.")
+        self.hedef = self.sira[HEDEF_DURAK_KODU]
+        # Her duraktan hedefe güzergah boyunca kalan mesafe (durak arası kuş uçuşu toplamı)
+        self.kalan_m = [0.0] * len(self.duraklar)
+        for i in range(self.hedef - 1, -1, -1):
+            a, b = self.duraklar[i], self.duraklar[i + 1]
+            self.kalan_m[i] = self.kalan_m[i + 1] + mesafe(a["enlem"], a["boylam"], b["enlem"], b["boylam"])
+
+    def konum_sirasi(self, arac):
+        """Aracın bu yöndeki durak sırası; bulunamazsa None."""
+        kod = str(arac.get("yakinDurakKodu", "")).strip()
+        if kod in self.sira:
+            return self.sira[kod]
+        # Kod listede yoksa koordinata en yakın durak (yalnızca 300 m içindeyse)
+        try:
+            lat, lon = float(arac["enlem"]), float(arac["boylam"])
+        except (KeyError, ValueError):
+            return None
+        en_iyi = min(range(len(self.duraklar)),
+                     key=lambda i: mesafe(lat, lon, self.duraklar[i]["enlem"], self.duraklar[i]["boylam"]))
+        d = self.duraklar[en_iyi]
+        return en_iyi if mesafe(lat, lon, d["enlem"], d["boylam"]) < 300 else None
+
+
+def dogru_yonde(arac):
+    return str(arac.get("guzergahkodu", "")).startswith(f"{HAT_KODU}_{YON}")
+
+
+def taze_mi(arac):
+    try:
+        t = datetime.strptime(arac["son_konum_zamani"], "%Y-%m-%d %H:%M:%S").replace(tzinfo=TZ)
+    except (KeyError, ValueError):
+        return True  # zaman yoksa eleme
+    return (simdi() - t).total_seconds() <= ESKI_KONUM_SN
+
+
+def konumlari_listele():
+    hat = Hat()
+    print(f"{DURAK_ADI}: {YON} yönünde {hat.hedef + 1}. durak ({len(hat.duraklar)} durak)\n")
+    for a in otobus_konumlari():
+        s = hat.konum_sirasi(a) if dogru_yonde(a) else None
+        if s is None:
+            durum = "karşı yönde" if not dogru_yonde(a) else "durağı bulunamadı"
+        elif s > hat.hedef:
+            durum = f"durağı geçti ({hat.duraklar[s]['ad']})"
+        else:
+            durum = f"{hat.hedef - s} durak kaldı, ~{hat.kalan_m[s]:.0f} m ({hat.duraklar[s]['ad']})"
+        print(f'{a.get("kapino")}  {a.get("guzergahkodu")}  {a.get("son_konum_zamani", "")}  {durum}')
+
+
+def bitis_zamani():
+    if BITIS_SAATI:
+        sa, dk = map(int, BITIS_SAATI.split(":"))
+        b = simdi().replace(hour=sa, minute=dk, second=0, microsecond=0)
+        if b > simdi():
+            return b
+        log(f"Bitiş saati {BITIS_SAATI} geçmiş, {CALISMA_DAKIKA} dk çalışılacak.")
+    return simdi() + timedelta(minutes=CALISMA_DAKIKA)
+
+
+def takip():
+    hat = Hat()
+    bitis = bitis_zamani()
+    uyarilar = {}  # kapino -> bu seferde gönderilen uyarılar {"ilk", "son"}
+    telegram_gonder(f"✅ {HAT_KODU} takibi başladı ({DURAK_ADI}, Haramidere → Beylikdüzü). "
+                    f"Bitiş: {bitis.strftime('%H:%M')}")
+    log("Takip başladı, bitiş", bitis.strftime("%H:%M"))
+    bos_sayac = 0
+
+    while simdi() < bitis:
+        araclar = otobus_konumlari()
+        bos_sayac = bos_sayac + 1 if not araclar else 0
+        if bos_sayac == 6:  # ~2 dakikadır veri yok
+            telegram_gonder("⚠️ İETT servisinden veri alınamıyor (hat çalışmıyor olabilir ya da servis bu sunucuyu engelliyor).")
+
+        for a in araclar:
+            kapino = a.get("kapino")
+            if not dogru_yonde(a) or not taze_mi(a):
+                continue
+            s = hat.konum_sirasi(a)
+            if s is None:
+                continue
+            if s > hat.hedef:
+                uyarilar.pop(kapino, None)  # durağı geçti; bir sonraki tur için sıfırla
+                continue
+            kalan = hat.hedef - s
+            gonderilen = uyarilar.setdefault(kapino, set())
+            m = hat.kalan_m[s]
+            dk = max(1, round(m / DAKIKADA_METRE))
+            simdiki = hat.duraklar[s]["ad"]
+
+            if kalan <= SON_UYARI_DURAK and "son" not in gonderilen:
+                telegram_gonder(f"🏃 {HAT_KODU} çok yakın! {DURAK_ADI}'a {kalan} durak (≈{dk} dk)\n"
+                                f"Şu an: {simdiki} | Kapı no: {kapino}")
+                gonderilen.update({"ilk", "son"})
+            elif kalan <= ILK_UYARI_DURAK and "ilk" not in gonderilen:
+                telegram_gonder(f"🚌 {HAT_KODU} geliyor! {DURAK_ADI}'a {kalan} durak, ~{m:.0f} m (≈{dk} dk)\n"
+                                f"Şu an: {simdiki} | Kapı no: {kapino}")
+                gonderilen.add("ilk")
+
+        time.sleep(KONTROL_ARALIGI)
+
+    telegram_gonder(f"⏹ {HAT_KODU} takibi bitti.")
+
+
+if __name__ == "__main__":
+    if "--konumlar" in sys.argv:
+        konumlari_listele()
+    else:
+        takip()

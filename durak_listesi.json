@@ -1,0 +1,398 @@
+[
+ {
+  "kod": "302811",
+  "ad": "Haramidere",
+  "enlem": 41.005233,
+  "boylam": 28.675018
+ },
+ {
+  "kod": "132112",
+  "ad": "Haramidere",
+  "enlem": 41.006284,
+  "boylam": 28.67308
+ },
+ {
+  "kod": "130811",
+  "ad": "Yakuplu Köprüsü",
+  "enlem": 41.007153,
+  "boylam": 28.667996
+ },
+ {
+  "kod": "129252",
+  "ad": "Kartopu",
+  "enlem": 41.001363,
+  "boylam": 28.668558
+ },
+ {
+  "kod": "129172",
+  "ad": "Lale",
+  "enlem": 40.998073,
+  "boylam": 28.669039
+ },
+ {
+  "kod": "129262",
+  "ad": "Fesleğen",
+  "enlem": 40.994782,
+  "boylam": 28.668535
+ },
+ {
+  "kod": "129322",
+  "ad": "Kaymakamlık",
+  "enlem": 40.991795,
+  "boylam": 28.668228
+ },
+ {
+  "kod": "126381",
+  "ad": "Hürriyet Caddesi",
+  "enlem": 40.988396,
+  "boylam": 28.667887
+ },
+ {
+  "kod": "129471",
+  "ad": "Fatih Sultan Mehmet Caddesi",
+  "enlem": 40.985348,
+  "boylam": 28.670445
+ },
+ {
+  "kod": "127621",
+  "ad": "Hürriyet Bulvarı",
+  "enlem": 40.98215,
+  "boylam": 28.6717
+ },
+ {
+  "kod": "130762",
+  "ad": "Orkide Sitesi",
+  "enlem": 40.980696,
+  "boylam": 28.670947
+ },
+ {
+  "kod": "101662",
+  "ad": "Eston 3.kısım Evleri",
+  "enlem": 40.978798,
+  "boylam": 28.671527
+ },
+ {
+  "kod": "101652",
+  "ad": "Eston Reşitpaşa Evleri",
+  "enlem": 40.979208,
+  "boylam": 28.667541
+ },
+ {
+  "kod": "130752",
+  "ad": "Kiptaş Yakuplu",
+  "enlem": 40.980124,
+  "boylam": 28.664848
+ },
+ {
+  "kod": "186152",
+  "ad": "Cüce Sokak",
+  "enlem": 40.978943,
+  "boylam": 28.664486
+ },
+ {
+  "kod": "186142",
+  "ad": "Avrasya Caddesi",
+  "enlem": 40.977596,
+  "boylam": 28.668098
+ },
+ {
+  "kod": "186391",
+  "ad": "212.sokak",
+  "enlem": 40.975661,
+  "boylam": 28.66164
+ },
+ {
+  "kod": "104701",
+  "ad": "Kocatepe",
+  "enlem": 40.975562,
+  "boylam": 28.659937
+ },
+ {
+  "kod": "100542",
+  "ad": "Marmara Kavaklıkent Sitesi",
+  "enlem": 40.976062,
+  "boylam": 28.657412
+ },
+ {
+  "kod": "185931",
+  "ad": "Şehit Ahmet Yıldız Anadolu Lisesi - Fedai Altun Spor Salonu",
+  "enlem": 40.976331,
+  "boylam": 28.652928
+ },
+ {
+  "kod": "185921",
+  "ad": "Mavi Akdeniz Caddesi",
+  "enlem": 40.973691,
+  "boylam": 28.652033
+ },
+ {
+  "kod": "185911",
+  "ad": "Günay Sokak",
+  "enlem": 40.971142,
+  "boylam": 28.646937
+ },
+ {
+  "kod": "100611",
+  "ad": "Bilali Habeşi Camii",
+  "enlem": 40.967524,
+  "boylam": 28.642403
+ },
+ {
+  "kod": "100601",
+  "ad": "Sahil Yolu",
+  "enlem": 40.967859,
+  "boylam": 28.63934
+ },
+ {
+  "kod": "185952",
+  "ad": "Yaşam Vadisi 5",
+  "enlem": 40.968724,
+  "boylam": 28.638967
+ },
+ {
+  "kod": "100592",
+  "ad": "Marmara Caddesi",
+  "enlem": 40.970768,
+  "boylam": 28.638469
+ },
+ {
+  "kod": "192152",
+  "ad": "Susam Sokak",
+  "enlem": 40.973075,
+  "boylam": 28.638679
+ },
+ {
+  "kod": "100582",
+  "ad": "Turgut Özal Caddesi",
+  "enlem": 40.975023,
+  "boylam": 28.638019
+ },
+ {
+  "kod": "185301",
+  "ad": "Burgaz Sokak",
+  "enlem": 40.977918,
+  "boylam": 28.638016
+ },
+ {
+  "kod": "191662",
+  "ad": "Bağlar Caddesi",
+  "enlem": 40.980179,
+  "boylam": 28.63915
+ },
+ {
+  "kod": "184601",
+  "ad": "Kavaklı Vadi İlkokulu",
+  "enlem": 40.979617,
+  "boylam": 28.642199
+ },
+ {
+  "kod": "104652",
+  "ad": "Batı Trakya Bulvarı",
+  "enlem": 40.983226,
+  "boylam": 28.642692
+ },
+ {
+  "kod": "129332",
+  "ad": "Kavaklı",
+  "enlem": 40.982105,
+  "boylam": 28.641123
+ },
+ {
+  "kod": "104672",
+  "ad": "Kavaklı Mezarlığı",
+  "enlem": 40.984082,
+  "boylam": 28.636208
+ },
+ {
+  "kod": "104642",
+  "ad": "Gürpınar Köy Yolu",
+  "enlem": 40.985128,
+  "boylam": 28.633145
+ },
+ {
+  "kod": "129342",
+  "ad": "Muya",
+  "enlem": 40.985965,
+  "boylam": 28.630439
+ },
+ {
+  "kod": "129352",
+  "ad": "Yenievler",
+  "enlem": 40.986928,
+  "boylam": 28.626766
+ },
+ {
+  "kod": "129362",
+  "ad": "Atakent",
+  "enlem": 40.988513,
+  "boylam": 28.622491
+ },
+ {
+  "kod": "182681",
+  "ad": "Atakent Caddesi",
+  "enlem": 40.989348,
+  "boylam": 28.623094
+ },
+ {
+  "kod": "182931",
+  "ad": "Hatay Caddesi",
+  "enlem": 40.992075,
+  "boylam": 28.62536
+ },
+ {
+  "kod": "103201",
+  "ad": "Yeşilkent",
+  "enlem": 40.995233,
+  "boylam": 28.625916
+ },
+ {
+  "kod": "101981",
+  "ad": "Çiçekbahçe",
+  "enlem": 40.997737,
+  "boylam": 28.625973
+ },
+ {
+  "kod": "129951",
+  "ad": "Yavuz Sultan Selim",
+  "enlem": 41.000503,
+  "boylam": 28.626015
+ },
+ {
+  "kod": "100291",
+  "ad": "Anadolu Caddesi",
+  "enlem": 41.00285,
+  "boylam": 28.626032
+ },
+ {
+  "kod": "128381",
+  "ad": "Mavikent",
+  "enlem": 41.005572,
+  "boylam": 28.626007
+ },
+ {
+  "kod": "128391",
+  "ad": "Parlamenterler Sitesi",
+  "enlem": 41.008577,
+  "boylam": 28.626079
+ },
+ {
+  "kod": "127411",
+  "ad": "Merhaba",
+  "enlem": 41.012322,
+  "boylam": 28.626151
+ },
+ {
+  "kod": "177331",
+  "ad": "Beylikdüzü Devlet Hastanesi",
+  "enlem": 41.014706,
+  "boylam": 28.626158
+ },
+ {
+  "kod": "122821",
+  "ad": "Beykent",
+  "enlem": 41.018098,
+  "boylam": 28.627637
+ },
+ {
+  "kod": "126141",
+  "ad": "Beykent Metrobüs",
+  "enlem": 41.018691,
+  "boylam": 28.632064
+ },
+ {
+  "kod": "191533",
+  "ad": "İski Büyükçekmece Şube Müdürlüğü",
+  "enlem": 41.016652,
+  "boylam": 28.637595
+ },
+ {
+  "kod": "128551",
+  "ad": "Cumhuriyet Mahallesi",
+  "enlem": 41.015138,
+  "boylam": 28.641507
+ },
+ {
+  "kod": "176751",
+  "ad": "Emlakbank Konutları",
+  "enlem": 41.012259,
+  "boylam": 28.644076
+ },
+ {
+  "kod": "111142",
+  "ad": "Bizimkent",
+  "enlem": 41.009627,
+  "boylam": 28.643483
+ },
+ {
+  "kod": "127442",
+  "ad": "A Kısmı",
+  "enlem": 41.008956,
+  "boylam": 28.644761
+ },
+ {
+  "kod": "131222",
+  "ad": "Çamlık",
+  "enlem": 41.008876,
+  "boylam": 28.647161
+ },
+ {
+  "kod": "131261",
+  "ad": "Enver Adakan",
+  "enlem": 41.008193,
+  "boylam": 28.649206
+ },
+ {
+  "kod": "131231",
+  "ad": "Gülbahçe",
+  "enlem": 41.005737,
+  "boylam": 28.649857
+ },
+ {
+  "kod": "101412",
+  "ad": "Çamtepe",
+  "enlem": 41.003463,
+  "boylam": 28.648862
+ },
+ {
+  "kod": "189122",
+  "ad": "Ceylan Sokak",
+  "enlem": 41.001272,
+  "boylam": 28.646953
+ },
+ {
+  "kod": "128422",
+  "ad": "Çiftlik Cadddesi",
+  "enlem": 40.997482,
+  "boylam": 28.645213
+ },
+ {
+  "kod": "129812",
+  "ad": "Ankara Caddesi",
+  "enlem": 40.995668,
+  "boylam": 28.647553
+ },
+ {
+  "kod": "128412",
+  "ad": "Megakent",
+  "enlem": 40.994138,
+  "boylam": 28.648825
+ },
+ {
+  "kod": "127582",
+  "ad": "Seçkinler Sitesi",
+  "enlem": 40.996059,
+  "boylam": 28.649739
+ },
+ {
+  "kod": "128402",
+  "ad": "Atatürk Bulvarı",
+  "enlem": 40.997725,
+  "boylam": 28.651465
+ },
+ {
+  "kod": "302481",
+  "ad": "Beylikdüzü",
+  "enlem": 41.000575,
+  "boylam": 28.653341
+ }
+]

@@ -1,0 +1,32 @@
+name: BM6 Bildirim
+
+on:
+  # GitHub'da Actions sekmesinden "Run workflow" ile elle başlatma
+  workflow_dispatch:
+    inputs:
+      dakika:
+        description: "Kaç dakika takip edilsin?"
+        default: "60"
+
+  # Otomatik başlatma: hafta içi 07:30 TR (= 04:30 UTC).
+  # GitHub bazen 10-20 dk geç başlatır; takip her durumda 10:00 TR'de biter.
+  schedule:
+    - cron: "30 4 * * 1-5"
+
+jobs:
+  takip:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install requests
+      - run: python bm6_bildirim.py
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          # Zamanlı çalışmada 10:00'da durur; elle başlatınca girilen dakika kadar çalışır.
+          BITIS_SAATI: ${{ github.event_name == 'schedule' && '10:00' || '' }}
+          CALISMA_DAKIKA: ${{ github.event.inputs.dakika || '150' }}
