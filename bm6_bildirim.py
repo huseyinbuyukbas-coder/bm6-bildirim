@@ -25,6 +25,13 @@ KLASOR = os.path.dirname(os.path.abspath(__file__))
 # pythonw ile (pencere açmadan) çalışınca çıktıyı günlük dosyasına yaz
 if sys.stdout is None:
     sys.stdout = sys.stderr = open(os.path.join(KLASOR, "bm6_gunluk.txt"), "a", encoding="utf-8")
+else:
+    # Konsol/yönlendirme Türkçe kod sayfasındaysa emoji yüzünden çökmesin
+    for _akis in (sys.stdout, sys.stderr):
+        try:
+            _akis.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, ValueError):
+            pass
 
 
 def _yerel_ayar():
@@ -62,7 +69,8 @@ DURAK_ADI = "Burgaz Sokak"
 ILK_UYARI_DURAK = 6          # bu kadar durak kala ilk bildirim
 SON_UYARI_DURAK = 2          # bu kadar durak kala "çık artık" bildirimi
 DAKIKADA_METRE = 250         # süre tahmini için ortalama hız (~15 km/s, duraklar dahil)
-KONTROL_ARALIGI = 20         # saniye
+KONTROL_ARALIGI = 30         # saniye; otobüs yakınken
+UZAK_KONTROL_ARALIGI = 75    # saniye; yakında otobüs yokken (İETT sık sorguyu kısıtlıyor)
 ESKI_KONUM_SN = 300         # bundan eski konum bilgisi dikkate alınmaz
 # =============================================
 
@@ -96,18 +104,15 @@ def soap(url, metot, govde_ic):
 
 
 def otobus_konumlari():
-    """Hattaki tüm araçların konumlarını döndürür."""
-    for param in ("HatKodu", "HatNo"):  # dokümanlarda iki isim de geçiyor
-        try:
-            metin = soap(KONUM_URL, "GetHatOtoKonum_json", f"<{param}>{HAT_KODU}</{param}>")
-            m = re.search(r"<GetHatOtoKonum_jsonResult>(.*?)</GetHatOtoKonum_jsonResult>", metin, re.S)
-            if m and m.group(1).strip():
-                veri = json.loads(m.group(1).strip())
-                if veri:
-                    return veri
-        except Exception as e:
-            log("Konum servisi hatası:", e)
-    return []
+    """Hattaki tüm araçların konumları. Servis hata verirse None, araç yoksa [] döner.
+    Tek istek atılır: İETT çok sık sorgulanınca erişimi kısıtlıyor ("Policy Falsified")."""
+    try:
+        metin = soap(KONUM_URL, "GetHatOtoKonum_json", f"<HatKodu>{HAT_KODU}</HatKodu>")
+        m = re.search(r"<GetHatOtoKonum_jsonResult>(.*?)</GetHatOtoKonum_jsonResult>", metin, re.S)
+        return json.loads(m.group(1).strip()) if m and m.group(1).strip() else []
+    except Exception as e:
+        log("Konum servisi hatası:", str(e)[:120])
+        return None
 
 
 def tr_baslik(s):
@@ -152,6 +157,7 @@ def telegram_gonder(mesaj):
     if KURU or not TELEGRAM_TOKEN:
         log("[TELEGRAM]", mesaj.replace("\n", " | "))
         return
+    log("Gönderildi:", mesaj.replace("\n", " | "))
     for chat_id in ALICILAR:
         try:
             r = requests.post(f"https://api.telegram.org/bot{TELEGRAM_TOKEN}/sendMessage",
@@ -233,7 +239,7 @@ def taze_mi(arac):
 def konumlari_listele():
     hat = Hat()
     print(f"{DURAK_ADI}: {YON} yönünde {hat.hedef + 1}. durak ({len(hat.duraklar)} durak)\n")
-    for a in otobus_konumlari():
+    for a in otobus_konumlari() or []:
         s = hat.konum_sirasi(a) if dogru_yonde(a) else None
         if s is None:
             durum = "karşı yönde" if not dogru_yonde(a) else "durağı bulunamadı"
@@ -263,14 +269,24 @@ def takip():
     telegram_gonder(f"✅ {HAT_KODU} takibi başladı ({DURAK_ADI}, Haramidere → Beylikdüzü). "
                     f"Bitiş: {bitis.strftime('%H:%M')}")
     log("Takip başladı, bitiş", bitis.strftime("%H:%M"))
-    bos_sayac = 0
+    hata_sayac = 0
+    hata_bildirildi = False
 
     while simdi() < bitis:
         araclar = otobus_konumlari()
-        bos_sayac = bos_sayac + 1 if not araclar else 0
-        if bos_sayac == 6:  # ~2 dakikadır veri yok
-            telegram_gonder("⚠️ İETT servisinden veri alınamıyor (hat çalışmıyor olabilir ya da servis bu sunucuyu engelliyor).")
+        if araclar is None:
+            # Hata: giderek seyrelerek tekrar dene (1, 2, 4, 5, 5... dk); kısıtlamayı uzatmamak için
+            hata_sayac += 1
+            if hata_sayac == 4 and not hata_bildirildi:
+                telegram_gonder("⚠️ İETT servisi şu an cevap vermiyor; takip arka planda denemeye devam ediyor.")
+                hata_bildirildi = True
+            time.sleep(min(300, 60 * 2 ** (hata_sayac - 1)))
+            continue
+        if hata_bildirildi:
+            telegram_gonder("✅ İETT servisi yeniden cevap veriyor, takip sürüyor.")
+        hata_sayac, hata_bildirildi = 0, False
 
+        en_yakin = None  # durağa gelmekte olan en yakın otobüsün kalan durak sayısı
         for a in araclar:
             kapino = a.get("kapino")
             if not dogru_yonde(a) or not taze_mi(a):
@@ -282,6 +298,7 @@ def takip():
                 uyarilar.pop(kapino, None)  # durağı geçti; bir sonraki tur için sıfırla
                 continue
             kalan = hat.hedef - s
+            en_yakin = kalan if en_yakin is None else min(en_yakin, kalan)
             gonderilen = uyarilar.setdefault(kapino, set())
             m = hat.kalan_m[s]
             dk = max(1, round(m / DAKIKADA_METRE))
@@ -296,7 +313,9 @@ def takip():
                                 f"Şu an: {simdiki} | Kapı no: {kapino}")
                 gonderilen.add("ilk")
 
-        time.sleep(KONTROL_ARALIGI)
+        # Otobüs yakındaysa sık, uzaktaysa seyrek sor
+        yakin = en_yakin is not None and en_yakin <= ILK_UYARI_DURAK + 4
+        time.sleep(KONTROL_ARALIGI if yakin else UZAK_KONTROL_ARALIGI)
 
     telegram_gonder(f"⏹ {HAT_KODU} takibi bitti.")
 
