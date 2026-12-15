@@ -10,8 +10,8 @@ yaklaşınca Telegram'a mesaj atar.
 ## Nerede çalışıyor?
 
 **Bu bilgisayarda, Windows Görev Zamanlayıcı ile** (görev adı `BM6_Bildirim`):
-- Hafta içi 07:30'da pencere açmadan başlar, 10:00'da biter.
-- Bilgisayar uykudaysa uyandırır; kapalıysa açılınca başlar (10:00'dan sonra açılırsa hiç başlamaz).
+- Hafta içi 09:30'da pencere açmadan başlar, 11:30'da biter.
+- Bilgisayar uykudaysa uyandırır; kapalıysa açılınca başlar (11:30'dan sonra açılırsa hiç başlamaz).
 - Çıktılar `bm6_gunluk.txt` dosyasına yazılır.
 - Telegram bilgileri `telegram_ayar.json` dosyasında (git'e girmez).
 
